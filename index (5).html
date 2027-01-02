@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova's Projectile Motion Lab</title>
+  <style>
+    body { margin: 0; padding: 16px; font-family: sans-serif; background: #dbeafe; color: #111; }
+    #app { max-width: 804px; }
+    #topBar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+    #sliders { margin-left: auto; align-self: flex-end; text-align: right; }
+    #sliders input { vertical-align: middle; }
+    canvas { width: 100%; aspect-ratio: 800 / 440; border: 2px solid black; background: white; }
+    #buttons { margin-top: 10px; }
+    #hideBoxes { display: grid; grid-template-columns: auto; justify-content: start; gap: 4px 16px; margin: 0; align-content: start; }
+    button { font-size: 18px; padding: 8px 20px; }
+    #challengePanel { background: white; border: 2px solid black; padding: 10px; margin-bottom: 8px; }
+    #challengePanel button, #answer { font-size: 15px; padding: 5px 10px; }
+    #answer { width: 90px; }
+    #challengePanel button.active { background: #2563eb; color: white; }
+    #question, #result { font-weight: bold; margin: 8px 0; }
+    #timeBox { display: inline-block; vertical-align: top; text-align: center; }
+    .sliderBox { display: inline-block; vertical-align: top; text-align: center; }
+    #peakButton, #earthButton { display: block; margin: 2px auto; font-size: 13px; padding: 3px 10px; }
+    /* Smaller controls, so the buttons stay right above the simulation */
+    #topBar { flex-wrap: nowrap; }
+    #buttons { display: flex; gap: 4px; white-space: nowrap; }
+    #buttons button { font-size: 13px; padding: 5px 9px; }
+    #hideBoxes, #sliders { font-size: 13px; }
+    #sliders input { width: 100px; }
+
+    /* Very narrow screens: stack, with the buttons at the bottom */
+    @media (max-width: 540px) {
+      #topBar { flex-direction: column; }
+      #sliders { order: -1; align-self: flex-end; }
+    }
+    #header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+    #header h1 { margin: 0; font-size: 27px; }
+    #app { position: relative; }
+    /* Big logo in the empty top-right corner */
+    #logo { position: absolute; top: 0; right: 0; width: 160px; }
+    #header { min-height: 74px; }
+    #header h1 { padding-right: 185px; }
+    #challengePanel { margin-right: 185px; }
+    @media (max-width: 540px) {
+      #logo { position: static; width: 96px; flex-shrink: 0; }
+      #header { min-height: 0; }
+      #header h1 { font-size: 22px; padding-right: 0; }
+      #challengePanel { margin-right: 0; }
+    }
+    #sliders input.numberBox { width: 44px; font-size: 13px; appearance: textfield; -moz-appearance: textfield; }
+    .numberBox::-webkit-inner-spin-button, .numberBox::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    #rateLabel { margin-right: 8px; }
+    @media (min-width: 541px) and (max-width: 600px) {
+      #sliders input[type=range] { width: 80px; }
+      #logo { width: 130px; }
+    }
+    /* Neat type-in boxes: the width follows the number (set in fitBoxes) */
+    #sliders input.numberBox, #answer {
+      box-sizing: content-box; padding: 2px 6px; margin: 0 2px; text-align: center;
+      font: 13px sans-serif; font-variant-numeric: tabular-nums; color: #111;
+      background: white; border: 1px solid #94a3b8; border-radius: 6px;
+      appearance: textfield; -moz-appearance: textfield;
+    }
+    #sliders input.numberBox:focus, #answer:focus { outline: 2px solid #2563eb; border-color: transparent; }
+    #sliders input.numberBox:disabled { background: #e2e8f0; }
+    #answer::-webkit-inner-spin-button, #answer::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    /* Narrow or tall windows: keep the lab in the middle */
+    #app { margin: 0 auto; }
+
+    /* Wide windows: controls on the left, the simulation filling the right */
+    @media (min-width: 1150px) and (min-aspect-ratio: 3/2) {
+      #app { max-width: none; display: grid; grid-template-columns: 580px minmax(0, 1fr);
+             grid-template-rows: auto auto 1fr; column-gap: 20px; min-height: calc(100vh - 32px); }
+      #header { grid-column: 1; grid-row: 1; }
+      #challengePanel { grid-column: 1; grid-row: 2; }
+      #topBar { grid-column: 1; grid-row: 3; margin-bottom: 0; }
+      /* Spread the controls down to the bottom of the window */
+      #leftColumn { display: flex; flex-direction: column; }
+      #hideBoxes { flex: 1; align-content: space-between; }
+      #sliders { align-self: stretch; display: flex; flex-direction: column;
+                 justify-content: space-between; align-items: flex-end; }
+      #screen { grid-column: 2; grid-row: 1 / 4; width: calc(100% - 4px);
+                height: calc(100vh - 36px); aspect-ratio: auto; }
+      #logo { left: 410px; right: auto; }
+      /* Without the challenge panel, start the sliders below the logo */
+      #challengePanel[hidden] + #topBar #sliders { padding-top: 110px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="header">
+      <h1>Nova's Projectile Motion Lab</h1>
+
+      <!-- Nova logo: a peak with one dot, for all the physics labs -->
+      <svg id="logo" viewBox="0 -16 200 226" role="img" aria-label="Nova Physics Labs logo">
+        <path d="M100 -15 L197 41 V153 L100 209 L3 153 V41 Z" fill="#1e3a8a"/>
+        <g transform="translate(0 10)">   <!-- centres everything in the hexagon -->
+        <path d="M100 34 L143 106 H121 L100 70 L79 106 H57 Z" fill="white"/>
+        <circle cx="100" cy="19" r="10" fill="#f59e0b"/>
+        <text x="102.5" y="140" text-anchor="middle" font-family="sans-serif" font-size="30" font-weight="bold" letter-spacing="5" fill="white">NOVA</text>
+        <text x="100.5" y="157" text-anchor="middle" font-family="sans-serif" font-size="11" letter-spacing="1" fill="#bfdbfe">PHYSICS LABS</text>
+        </g>
+      </svg>
+    </div>
+
+    <div id="challengePanel" hidden>
+      <button id="randomButton">Random distance</button>
+      <button id="solveAngleButton">Solve for angle</button>
+      <button id="solveSpeedButton">Solve for initial velocity</button>
+      <p id="question"></p>
+      <label><span id="answerLabel"></span> <input type="number" id="answer" step="0.1"></label>
+      <p id="result"></p>
+    </div>
+
+    <div id="topBar">
+      <div id="leftColumn">
+        <div id="hideBoxes">
+          <label><input type="checkbox" autocomplete="off" id="hideHeight"> Hide initial height</label>
+          <label><input type="checkbox" autocomplete="off" id="hideHDistance"> Hide horizontal distance</label>
+          <label><input type="checkbox" autocomplete="off" id="hideVDistance"> Hide vertical distance</label>
+          <label><input type="checkbox" autocomplete="off" id="hideVx"> Hide velocity (horizontal component)</label>
+          <label><input type="checkbox" autocomplete="off" id="hideVy"> Hide velocity (vertical component)</label>
+          <label><input type="checkbox" autocomplete="off" id="hideV"> Hide total velocity</label>
+          <label><input type="checkbox" autocomplete="off" id="hideInitialVelocity"> Hide initial velocity</label>
+          <label><input type="checkbox" autocomplete="off" id="hideAngle"> Hide angle</label>
+          <label><input type="checkbox" autocomplete="off" id="hideGravity"> Hide gravity</label>
+          <label><input type="checkbox" autocomplete="off" id="hideTime"> Hide time</label>
+        </div>
+      <div id="buttons">
+        <button id="launchButton">Launch</button>
+        <button id="pauseButton" disabled>Pause</button>
+        <button id="challengeButton">Challenge mode</button>
+      </div>
+      </div>
+      <div id="sliders">
+        <div>
+          Initial height: <input type="number" class="numberBox" id="heightText" min="0" max="100" step="0.1" value="0"> m
+          <input type="range" id="height" min="0" max="100" step="0.1" value="0">
+        </div>
+        <div>
+          Initial velocity: <input type="number" class="numberBox" id="speedText" min="0" max="100" step="0.1" value="10"> m/s
+          <input type="range" id="speed" min="0" max="100" step="0.1" value="10">
+        </div>
+        <div>
+          <label id="rateLabel">Speed <input type="number" class="numberBox" id="rateText" min="0.1" max="10000" step="any" value="1">×</label>
+          Time: <span id="timeText">0.00</span> s
+          <span id="timeBox">
+            <input type="range" id="timeSlider" min="0" max="1" step="any" value="0" disabled>
+            <button id="peakButton" disabled>Highest point</button>
+          </span>
+        </div>
+        <div>
+          Gravity: <input type="number" class="numberBox" id="gravityText" min="0" max="50" step="0.01" value="9.8"> m/s²
+          <span class="sliderBox">
+            <input type="range" id="gravity" min="0" max="50" step="0.01" value="9.8">
+            <button id="earthButton">Earth's Gravity</button>
+          </span>
+        </div>
+        <div>
+          Angle: <input type="number" class="numberBox" id="angleText" min="0" max="90" step="0.1" value="45">°
+          <input type="range" id="angle" min="0" max="90" step="0.1" value="45">
+        </div>
+      </div>
+    </div>
+
+    <canvas id="screen" width="800" height="440"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("screen");
+    const pen = canvas.getContext("2d");
+    const gravitySlider = document.getElementById("gravity");
+    const angleSlider = document.getElementById("angle");
+    const speedSlider = document.getElementById("speed");
+    const heightSlider = document.getElementById("height");
+    const pauseButton = document.getElementById("pauseButton");
+    const timeSlider = document.getElementById("timeSlider");
+
+    // ---- Settings: try changing these! ----
+    const SCALE = 50;         // pixels in 1 meter
+    const RADIUS = 12;        // ball size in pixels
+    const BARREL = 50;        // launcher length in pixels
+    const VIEW_W = 800;       // width of the drawing; its height follows the window
+    let viewH = 440;
+    let FLOOR = 400;          // y position of the ground (ruler goes below it)
+
+    // The point the launcher rotates around
+    const PIVOT_X = 120;        // leaves room on the left for the vertical distance
+    let PIVOT_Y = FLOOR - RADIUS;     // launch point: a ball resting on the floor
+
+    // The ball. Stays null until the first launch.
+    let ball = null;
+    let zoom = 1;             // 1 is normal size, smaller means zoomed out
+    let zoomReady = true;     // false while the view is still rescaling
+    let waitingToFly = false; // true until the view is ready for a new shot
+    let challengeOn = false;
+    let unknown = "angle";    // which value the student has to find
+    let target = null;        // challenge distance in meters
+    let guess = null;         // the student's last answer
+    let shot = null;       // starting position and velocity of the current launch
+    let startX = 0;        // x where the current launch began
+    let startY = 0;        // y where the current launch began
+    let paused = false;
+    let slideTarget = null;   // time we are sliding toward, if any
+    let flightTime = 0;    // seconds the ball has been moving
+
+    // In a challenge, the unknown value comes from the student's answer
+    function getAngle() {
+      if (challengeOn && unknown === "angle") return guess === null ? 45 : guess;
+      return Number(angleSlider.value);
+    }
+
+    function getSpeed() {
+      if (challengeOn && unknown === "speed") return guess === null ? 10 : guess;
+      return Number(speedSlider.value);
+    }
+
+    // Platform height in meters
+    function getInitialHeight() {
+      return Number(heightSlider.value);
+    }
+
+    // Where the cannon sits on the screen (it rides on top of the platform)
+    function getCannonY() {
+      return PIVOT_Y - getInitialHeight() * SCALE * zoom;
+    }
+
+    function getRadians() {
+      return getAngle() * Math.PI / 180;
+    }
+
+    function setPaused(value) {
+      slideTarget = null;
+      paused = value;
+      pauseButton.textContent = paused ? "Play" : "Pause";
+    }
+
+    // Distance along the ground from the launch point, in meters
+    function getDistance() {
+      if (ball === null) return 0;
+      return Math.abs(ball.x - startX) / SCALE;
+    }
+
+    // Height from the launch point in meters: negative means below the launcher
+    function getHeight() {
+      if (ball === null) return 0;
+      const height = (startY - ball.y) / SCALE;   // screen y grows downward
+      return Math.abs(height) < 0.005 ? 0 : height;   // avoids showing -0.00
+    }
+
+    function makeShot() {
+      const radians = getRadians();
+      const speed = getSpeed() * SCALE;   // convert m/s to pixels per second
+      const next = {
+        x: PIVOT_X,                                    // back of the barrel
+        y: PIVOT_Y - getInitialHeight() * SCALE,
+        vx: speed * Math.cos(radians),
+        vy: -speed * Math.sin(radians)                 // negative means up
+      };
+      return next;
+    }
+
+    function launch() {
+      shot = makeShot();
+      waitingToFly = true;        // the ball waits until the scaling is done
+      startX = shot.x;
+      startY = shot.y;
+      flightTime = 0;
+      setPaused(false);
+      timeSlider.disabled = false;
+      updateBall();
+    }
+
+    function getGravity() {
+      return Number(gravitySlider.value) * SCALE;
+    }
+
+    // When does the flight end?
+    // A flat shot at floor level: the frictionless floor holds the ball up,
+    // so it slides straight ahead at a constant velocity
+    function isSliding(path) {
+      return path.vy === 0 && path.y >= FLOOR - RADIUS - 0.001;
+    }
+
+    function getEndTime(path = shot) {
+      if (isSliding(path)) {   // ends once the ball has left the window
+        return path.vx > 0 ? (VIEW_W + RADIUS - path.x) / path.vx : 0;
+      }
+      const g = getGravity();
+      const up = -path.vy;                          // upward launch speed
+      // The drop from the launch point down to the floor
+      const height = (FLOOR - RADIUS) - path.y;
+      let end = 10;                                 // used only when gravity is 0
+
+      // Landing time, from the quadratic formula
+      if (g > 0) {
+        end = (up + Math.sqrt(up * up + 2 * g * height)) / g;
+      }
+      return end;
+    }
+
+    // Time when the ball is highest (0 if it has no peak during the flight)
+    function getPeakTime() {
+      const g = getGravity();
+      if (g === 0) return 0;
+      const t = -shot.vy / g;          // vertical velocity is zero here
+      return (t > 0.01 && t < getEndTime()) ? t : 0;
+    }
+
+    // The slider goes from 0 to 1, with the highest point at 0.5
+    function sliderToTime(p) {
+      const peak = getPeakTime();
+      const end = getEndTime();
+      if (peak === 0) return p * end;
+      if (p <= 0.5) return (p / 0.5) * peak;
+      return peak + ((p - 0.5) / 0.5) * (end - peak);
+    }
+
+    function timeToSlider(t) {
+      const peak = getPeakTime();
+      const end = getEndTime();
+      if (peak === 0) return end > 0 ? t / end : 0;
+      if (t <= peak) return 0.5 * t / peak;
+      return 0.5 + 0.5 * (t - peak) / (end - peak);
+    }
+
+    // Find where the ball is at flightTime using the kinematic equations
+    function updateBall() {
+      if (shot === null) return;
+
+      const g = isSliding(shot) ? 0 : getGravity();   // the floor cancels gravity
+      const end = getEndTime();
+      const t = Math.min(flightTime, end);
+      flightTime = t;
+
+      ball = {
+        x: shot.x + shot.vx * t,                      // x = x0 + vx*t
+        y: shot.y + shot.vy * t + 0.5 * g * t * t,    // y = y0 + vy*t + (1/2)g*t^2
+        vx: shot.vx,
+        vy: shot.vy + g * t                           // v = v0 + g*t
+      };
+
+      timeSlider.value = timeToSlider(t);
+      document.getElementById("peakButton").disabled = getPeakTime() === 0;
+      pauseButton.disabled = t >= end;   // nothing left to play
+      if (t >= end) setPaused(true);
+    }
+
+    // How many times faster than real life the time runs
+    function getRate() {
+      const rate = Number(document.getElementById("rateText").value);
+      return rate > 0 ? Math.min(rate, 10000) : 1;   // empty or invalid means normal speed
+    }
+
+    // dt = seconds since the last frame
+    function update(dt) {
+      if (shot === null) return;
+
+      if (slideTarget !== null) {
+        // Move a fixed step closer each frame, about 2 flight-seconds per second
+        const step = dt * Math.max(2, getEndTime());   // long flights slide faster
+        if (Math.abs(slideTarget - flightTime) <= step) {
+          flightTime = slideTarget;
+          slideTarget = null;
+        } else {
+          flightTime += Math.sign(slideTarget - flightTime) * step;
+        }
+        return;
+      }
+
+      if (paused || waitingToFly) return;
+      flightTime += dt * getRate();
+    }
+
+    // The platform under the cannon, with its height written beside it
+    function drawPlatform() {
+      const height = getInitialHeight();
+      if (height <= 0) return;
+
+      const tall = height * SCALE * zoom;   // height on the screen in pixels
+      const top = FLOOR - tall;
+      pen.fillStyle = "#a8a29e";
+      pen.fillRect(PIVOT_X - 26, top, 52, tall);
+      pen.fillStyle = "#57534e";
+      pen.fillRect(PIVOT_X - 30, top, 60, Math.min(6, tall));   // top ledge
+
+      if (!isChecked("hideHeight")) {
+        drawLabel(height + " m", PIVOT_X + 36, getHeightLabelY(), "#111", "left");
+      }
+    }
+
+    function getHeightLabelY() {
+      const tall = getInitialHeight() * SCALE * zoom;
+      return Math.min(FLOOR - tall / 2 + 5, FLOOR - 6);
+    }
+
+    function drawLauncher() {
+      // Barrel: move to the pivot, rotate, draw, then undo
+      pen.save();
+      pen.translate(PIVOT_X, getCannonY());
+      pen.rotate(-getRadians());
+
+      // A light-to-dark gradient makes the barrel look round
+      const metal = pen.createLinearGradient(0, -16, 0, 16);
+      metal.addColorStop(0, "#9ca3af");
+      metal.addColorStop(0.35, "#e5e7eb");
+      metal.addColorStop(1, "#374151");
+      pen.fillStyle = metal;
+
+      // Tapered tube: wider at the back than at the front
+      pen.beginPath();
+      pen.moveTo(0, -17);
+      pen.lineTo(BARREL, -13);
+      pen.lineTo(BARREL, 13);
+      pen.lineTo(0, 17);
+      pen.arc(0, 0, 17, Math.PI / 2, 3 * Math.PI / 2);   // rounded back end
+      pen.fill();
+
+      // Rings around the muzzle and the middle
+      pen.fillStyle = "#1f2937";
+      pen.fillRect(BARREL - 6, -16, 7, 32);
+      pen.fillStyle = "#f59e0b";
+      pen.fillRect(16, -16, 5, 32);
+      pen.restore();
+
+      drawWheel();
+    }
+
+    function drawWheel() {
+      const r = FLOOR - PIVOT_Y;
+      const y = getCannonY();   // reaches exactly to the ground
+
+      pen.beginPath();
+      pen.arc(PIVOT_X, y, r - 1.5, 0, 2 * Math.PI);
+      pen.fillStyle = "#fde68a";
+      pen.fill();
+
+      // Wooden wheel
+      pen.beginPath();
+      pen.arc(PIVOT_X, y, r - 1.5, 0, 2 * Math.PI);
+      pen.strokeStyle = "#78350f";
+      pen.lineWidth = 3;
+      pen.stroke();
+
+      // Eight spokes
+      pen.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        pen.beginPath();
+        pen.moveTo(PIVOT_X, y);
+        pen.lineTo(PIVOT_X + (r - 2) * Math.cos(a), y + (r - 2) * Math.sin(a));
+        pen.stroke();
+      }
+
+      // Center hub
+      pen.beginPath();
+      pen.arc(PIVOT_X, y, 3, 0, 2 * Math.PI);
+      pen.fillStyle = "#f59e0b";
+      pen.fill();
+    }
+
+    // The zoom needed for the whole flight (and the flag) to fit
+    function getTargetZoom() {
+      let width = 0;     // how far right things reach, in unzoomed pixels
+      let height = 0;    // how high the ball goes, measured from the ground
+
+      // Before a launch, look ahead at the shot the settings would make
+      const path = shot !== null ? shot : (challengeOn ? null : makeShot());
+      if (path !== null && !isSliding(path)) {   // a sliding ball leaves the window
+        const g = getGravity();
+        const end = getEndTime(path);
+        const topTime = g > 0 ? Math.min(Math.max(-path.vy / g, 0), end) : end;
+        const topY = path.y + path.vy * topTime + 0.5 * g * topTime * topTime;
+        width = path.x + path.vx * end - PIVOT_X;
+        height = FLOOR - topY;
+      }
+      // The platform must fit even before there is a shot (as in challenge mode)
+      if (getInitialHeight() > 0) {
+        height = Math.max(height, getInitialHeight() * SCALE + FLOOR - PIVOT_Y);
+      }
+      if (challengeOn && target !== null) {
+        width = Math.max(width, target * SCALE);
+      }
+
+      // Leave room on the right and top for the arrows and labels
+      return Math.min(1, (VIEW_W - PIVOT_X - 90) / width, (FLOOR - 110) / height);
+    }
+
+    // Move smoothly toward the right zoom, and let the ball go once it is there
+    function animateZoom(dt) {
+      const goal = getTargetZoom();
+      zoom *= Math.pow(goal / zoom, Math.min(1, dt * 8));
+      zoomReady = Math.abs(zoom / goal - 1) < 0.01;
+      if (zoomReady) {
+        zoom = goal;
+        waitingToFly = false;
+      }
+      // In a challenge the Launch button checks the answer first
+      const button = document.getElementById("launchButton");
+      const hasAnswer = target !== null && document.getElementById("answer").value !== "";
+      button.textContent = challengeOn ? "Check and launch" : "Launch";
+      button.disabled = !zoomReady || (challengeOn && !hasAnswer);
+    }
+
+    // Turn a position in the physics world into a position on the screen.
+    // Zooming shrinks everything toward the spot on the floor under the cannon.
+    function screenX(x) {
+      return PIVOT_X + (x - PIVOT_X) * zoom;
+    }
+
+    function screenY(y) {
+      return PIVOT_Y - (PIVOT_Y - y) * zoom;
+    }
+
+    // A line under the ground from the launch point to the ball
+    function drawDistanceLine() {
+      const y = FLOOR + 20;
+      pen.strokeStyle = "royalblue";
+      pen.lineWidth = 3;
+      pen.beginPath();
+      pen.moveTo(screenX(startX), y);
+      pen.lineTo(screenX(ball.x), y);
+      pen.moveTo(screenX(startX), y - 8);     // tick at the start
+      pen.lineTo(screenX(startX), y + 8);
+      pen.moveTo(screenX(ball.x), y - 8);     // tick under the ball
+      pen.lineTo(screenX(ball.x), y + 8);
+      pen.stroke();
+
+      // Write the distance just under the middle of the bar
+      const middle = (screenX(startX) + screenX(ball.x)) / 2;
+      drawLabel(getDistance().toFixed(2) + " m", middle, y + 18, "royalblue", "center");
+    }
+
+    // A line on the left side from the launch height to the ball's height
+    function drawHeightLine() {
+      const x = 8;
+      const from = screenY(startY);
+      const to = screenY(ball.y);
+      pen.strokeStyle = "royalblue";
+      pen.lineWidth = 3;
+      pen.beginPath();
+      pen.moveTo(x, from);
+      pen.lineTo(x, to);
+      pen.moveTo(x - 6, from);       // tick at the start height
+      pen.lineTo(x + 6, from);
+      pen.moveTo(x - 6, to);         // tick level with the ball
+      pen.lineTo(x + 6, to);
+      pen.stroke();
+
+      // Write the height right beside the bar
+      const middle = Math.min((from + to) / 2, FLOOR - 6);
+      drawLabel(getHeight().toFixed(2) + " m", x + 10, middle + 5, "royalblue", "left");
+    }
+
+    // Challenge mode, before launching: a red bar from the launcher to the flag
+    function drawTargetDistance() {
+      if (!challengeOn || target === null || ball !== null) return;
+
+      if (isChecked("hideHDistance")) return;
+
+      const y = FLOOR + 20;
+      const from = screenX(PIVOT_X);
+      const to = screenX(PIVOT_X + target * SCALE);
+      pen.strokeStyle = "red";
+      pen.lineWidth = 3;
+      pen.beginPath();
+      pen.moveTo(from, y);
+      pen.lineTo(to, y);
+      pen.moveTo(from, y - 8);
+      pen.lineTo(from, y + 8);
+      pen.moveTo(to, y - 8);
+      pen.lineTo(to, y + 8);
+      pen.stroke();
+      drawLabel(target.toFixed(1) + " m", (from + to) / 2, y + 18, "red", "center");
+    }
+
+    // Erase the current shot
+    function clearShot() {
+      shot = null;
+      ball = null;
+      flightTime = 0;
+      setPaused(false);
+      pauseButton.disabled = true;
+      timeSlider.value = 0;
+      timeSlider.disabled = true;
+      document.getElementById("peakButton").disabled = true;
+    }
+
+    function setText(id, text) {
+      document.getElementById(id).textContent = text;
+    }
+
+    // Start a fresh question (also used when a setting changes)
+    function resetChallenge() {
+      clearShot();
+      target = null;
+      guess = null;
+      document.getElementById("answer").value = "";
+      setText("result", "");
+
+      const findAngle = unknown === "angle";
+      // Highlight the button for the current kind of question
+      document.getElementById("solveAngleButton").className = findAngle ? "active" : "";
+      document.getElementById("solveSpeedButton").className = findAngle ? "" : "active";
+      setText("question", findAngle
+        ? "Set the initial velocity, initial height and gravity, then press Random distance."
+        : "Set the angle, initial height and gravity, then press Random distance.");
+      setText("answerLabel", findAngle
+        ? "Your angle in degrees (round to the nearest tenth):"
+        : "Your initial velocity in m/s (round to the nearest tenth):");
+      updateControls();
+    }
+
+    // Lock the unknown slider and show a question mark for it
+    function updateControls() {
+      const hideAngle = challengeOn && unknown === "angle";
+      const hideSpeed = challengeOn && unknown === "speed";
+      angleSlider.disabled = hideAngle;
+      speedSlider.disabled = hideSpeed;
+      showNumber("angleText", hideAngle ? "" : angleSlider.value);
+      document.getElementById("angleText").disabled = hideAngle;
+      document.getElementById("angleText").placeholder = "?";
+      showNumber("speedText", hideSpeed ? "" : speedSlider.value);
+      document.getElementById("speedText").disabled = hideSpeed;
+      document.getElementById("speedText").placeholder = "?";
+    }
+
+    function randomBetween(low, high) {
+      return low + Math.random() * (high - low);
+    }
+
+    // Pick a distance that is possible to reach and fits on the screen
+    function newTarget() {
+      resetChallenge();
+      const g = Number(gravitySlider.value);
+      if (g === 0) {
+        setText("question", "Gravity is 0, so the ball never lands. Raise gravity.");
+        return;
+      }
+
+      const h = getInitialHeight();
+      let distance;
+      if (unknown === "angle") {
+        const v = getSpeed();
+        const farthest = v / g * Math.sqrt(v * v + 2 * g * h);   // longest possible shot
+        const high = h > 0 ? 0.95 * farthest : Math.min(0.95 * farthest, 13);
+        const low = h > 0 ? 0.4 * farthest : Math.min(0.35 * farthest, 5);
+        if (high < 1) {
+          setText("question", "That is too slow. Raise the velocity or lower gravity.");
+          return;
+        }
+        distance = randomBetween(low, high);
+      } else {
+        const angle = getRadians();
+        const high = h > 0 ? rangeFor(15, angle, h, g) : Math.min(rangeFor(20, angle, 0, g), 13);
+        const low = h > 0 ? rangeFor(4, angle, h, g) : Math.min(2, high);
+        if (!(high >= 1)) {
+          setText("question", "That angle is too steep or flat. Change it, or lower gravity.");
+          return;
+        }
+        distance = randomBetween(low, high);
+      }
+
+      target = Math.round(distance * 10) / 10;
+      const find = unknown === "angle" ? "angle" : "initial velocity";
+      setText("question", "Find the " + find + " needed to reach " + target.toFixed(1) +
+        " m.");
+    }
+
+    // How far a shot goes when it starts h meters above where it lands
+    function rangeFor(v, angle, h, g) {
+      const up = v * Math.sin(angle);
+      const time = (up + Math.sqrt(up * up + 2 * g * h)) / g;
+      return v * Math.cos(angle) * time;
+    }
+
+    // Every angle (or speed) that reaches the target exactly
+    function exactAnswers(g, h) {
+      const d = target;
+      if (unknown === "speed") {
+        const angle = getRadians();
+        return [Math.sqrt(g * d * d / (2 * Math.cos(angle) ** 2 * (d * Math.tan(angle) + h)))];
+      }
+      // Solve k*T^2 - d*T + (k - h) = 0, where T = tan(angle)
+      const k = g * d * d / (2 * getSpeed() ** 2);
+      const root = Math.sqrt(d * d - 4 * k * (k - h));
+      return [(d - root) / (2 * k), (d + root) / (2 * k)]
+        .filter(function (T) { return T >= 0; })
+        .map(function (T) { return Math.atan(T) * 180 / Math.PI; });
+    }
+
+    function checkAnswer() {
+      if (target === null) return;
+      const value = Number(document.getElementById("answer").value);
+      // A 0 degree shot from the floor only slides, so it is not an answer there
+      const min = unknown === "angle" && getInitialHeight() > 0 ? 0 : 1;
+      const max = unknown === "angle" ? 89 : 100;
+      if (document.getElementById("answer").value === "" || !(value >= min && value <= max)) {
+        setText("result", "Type a number from " + min + " to " + max + ".");
+        return;
+      }
+
+      guess = roundTenth(value);
+      launch();
+
+      const g = Number(gravitySlider.value);
+      const h = getInitialHeight();
+      const landed = rangeFor(getSpeed(), getRadians(), h, g);
+
+      // Correct if it matches an exact answer to the tenth,
+      // or if the shot itself lands on the target to the tenth
+      const correct = exactAnswers(g, h).some(function (a) { return roundTenth(a) === guess; }) ||
+        roundTenth(landed) === target;
+
+      if (correct) {
+        setText("result", "✅ Correct! Your shot goes " + landed.toFixed(1) + " m.");
+      } else {
+        setText("result", "❌ Not quite. Your shot goes " + landed.toFixed(1) +
+          " m, but the flag is at " + target.toFixed(1) + " m.");
+      }
+    }
+
+    function roundTenth(number) {
+      return Math.round(number * 10) / 10;
+    }
+
+    // In a challenge, show the landing height and a flag at the target
+    function drawTarget() {
+      if (!challengeOn || target === null) return;
+      const x0 = PIVOT_X;
+      const x = screenX(x0 + target * SCALE);
+
+      pen.strokeStyle = "gray";
+      pen.lineWidth = 1;
+      pen.setLineDash([4, 4]);
+      pen.beginPath();
+      pen.moveTo(x0, FLOOR);
+      pen.lineTo(VIEW_W, FLOOR);
+      pen.stroke();
+      pen.setLineDash([]);
+
+      pen.fillStyle = "black";
+      pen.fillRect(x - 1, FLOOR - 34, 3, 34);   // flag pole
+      pen.fillStyle = "red";
+      pen.beginPath();
+      pen.moveTo(x + 2, FLOOR - 34);
+      pen.lineTo(x + 24, FLOOR - 27);
+      pen.lineTo(x + 2, FLOOR - 20);
+      pen.fill();
+    }
+
+    // Draw an arrow from the ball. dx and dy are its length in pixels.
+    function drawArrow(dx, dy, color, dashed) {
+      if (Math.hypot(dx, dy) < 1) return;   // too short to draw
+
+      const endX = screenX(ball.x) + dx;
+      const endY = screenY(ball.y) + dy;
+      const angle = Math.atan2(dy, dx);
+
+      pen.strokeStyle = color;
+      pen.fillStyle = color;
+      pen.lineWidth = 3;
+      pen.setLineDash(dashed ? [7, 5] : []);
+      pen.beginPath();
+      pen.moveTo(screenX(ball.x), screenY(ball.y));
+      pen.lineTo(endX, endY);
+      pen.stroke();
+      pen.setLineDash([]);   // back to solid lines
+
+      // Arrowhead: a small triangle pointing the same way
+      pen.beginPath();
+      pen.moveTo(endX + 8 * Math.cos(angle), endY + 8 * Math.sin(angle));
+      pen.lineTo(endX + 6 * Math.cos(angle + 2), endY + 6 * Math.sin(angle + 2));
+      pen.lineTo(endX + 6 * Math.cos(angle - 2), endY + 6 * Math.sin(angle - 2));
+      pen.fill();
+    }
+
+    // Write text, keeping it inside the screen
+    function drawLabel(text, x, y, color, align) {
+      pen.font = "16px sans-serif";
+      pen.textAlign = align;
+      pen.fillStyle = color;
+      const width = pen.measureText(text).width;
+      const before = align === "right" ? width : align === "center" ? width / 2 : 0;
+      const safeX = Math.min(Math.max(x, before + 4), VIEW_W - width + before - 4);
+      const safeY = Math.min(Math.max(y, 16), viewH - 4);
+      pen.fillText(text, safeX, safeY);
+    }
+
+    // Total velocity (green) and its two components (dashed blue)
+    function drawVelocity() {
+      const vx = ball.vx / SCALE;    // m/s
+      const vy = -ball.vy / SCALE;   // flipped so that up is positive
+      const speed = Math.hypot(vx, vy);
+
+      // Shorter arrows for very fast shots, so they stay on the screen
+      const launchSpeed = Math.hypot(shot.vx, shot.vy) / SCALE;
+      const arrowScale = Math.min(8, 120 / launchSpeed);   // pixels per m/s
+      const dx = vx * arrowScale;
+      const dy = -vy * arrowScale;
+
+      if (!isChecked("hideV")) drawArrow(dx, dy, "green", false);
+      if (!isChecked("hideVx")) drawArrow(dx, 0, "blue", true);    // horizontal component
+      if (!isChecked("hideVy")) drawArrow(0, dy, "blue", true);    // vertical component
+
+      // Each label sits at the tip of its arrow
+      if (!isChecked("hideV")) drawLabel("v = " + speed.toFixed(1) + " m/s", screenX(ball.x) + dx + 12, screenY(ball.y) + dy + (vy >= 0 ? -8 : 18), "green", "left");
+      if (!isChecked("hideVx")) drawLabel("vx = " + vx.toFixed(1) + " m/s", screenX(ball.x) + dx + 12, screenY(ball.y) + (screenY(ball.y) > FLOOR - 30 ? -26 : vy >= 0 ? 20 : -10), "blue", "left");
+      if (!isChecked("hideVy")) {
+        const nearLeft = screenX(ball.x) < 200;   // no room on the left side
+        drawLabel("vy = " + vy.toFixed(1) + " m/s",
+          screenX(ball.x) + (nearLeft ? 12 : -14),
+          Math.min(screenY(ball.y) + (nearLeft ? Math.min(-34, dy - 28) : dy), FLOOR - 30), "blue", nearLeft ? "left" : "right");
+      }
+    }
+
+    function isChecked(id) {
+      return document.getElementById(id).checked;
+    }
+
+    // Hide or show the written numbers to match the boxes
+    function applyHiding() {
+
+      // For the sliders, hide only the number so they can still be used
+      const numbers = { heightText: "hideHeight", speedText: "hideInitialVelocity", angleText: "hideAngle",
+                        gravityText: "hideGravity", timeText: "hideTime" };
+      for (const id in numbers) {
+        document.getElementById(id).style.visibility = isChecked(numbers[id]) ? "hidden" : "visible";
+      }
+    }
+
+    // Make each type-in box exactly as wide as what is inside it
+    function fitBoxes() {
+      ["speedText", "gravityText", "angleText", "rateText", "answer", "heightText"].forEach(function (id) {
+        const box = document.getElementById(id);
+        const length = Math.max(String(box.value).length, 1);
+        box.style.width = length + "ch";
+      });
+    }
+
+    // Match the drawing to the size of the box on screen: no stretching, no blur
+    function fitCanvas() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (w === 0 || h === 0) return;
+      const ratio = window.devicePixelRatio || 1;
+      const pixelW = Math.round(w * ratio), pixelH = Math.round(h * ratio);
+      if (canvas.width !== pixelW || canvas.height !== pixelH) {
+        canvas.width = pixelW;
+        canvas.height = pixelH;
+      }
+      viewH = VIEW_W * h / w;
+      pen.setTransform(pixelW / VIEW_W, 0, 0, pixelW / VIEW_W, 0, 0);
+
+      // Keep the ground near the bottom, and move the ball along with it
+      const shift = (viewH - 40) - FLOOR;
+      if (shift === 0) return;
+      FLOOR += shift;
+      PIVOT_Y += shift;
+      if (ball !== null) ball.y += shift;
+      if (shot !== null) shot.y += shift;
+      startY += shift;
+    }
+
+    function draw() {
+      fitCanvas();
+      fitBoxes();
+      applyHiding();
+      updateBall();
+      pen.clearRect(0, 0, VIEW_W, viewH);
+      // Ground
+      pen.fillStyle = "black";
+      pen.fillRect(0, FLOOR, VIEW_W, 2);
+
+      drawPlatform();
+      // The ball is drawn before the cannon, so it comes out from inside the barrel
+      if (ball !== null) {
+        pen.beginPath();
+        pen.arc(screenX(ball.x), screenY(ball.y), RADIUS, 0, 2 * Math.PI);
+        pen.fillStyle = "tomato";
+        pen.fill();
+      }
+      drawLauncher();
+      drawTarget();
+      drawTargetDistance();
+      document.getElementById("timeText").textContent = flightTime.toFixed(2);
+      if (ball !== null) {
+        if (!isChecked("hideHDistance")) drawDistanceLine();
+        if (!isChecked("hideVDistance")) drawHeightLine();
+        drawVelocity();
+      }
+      if (zoom < 0.95) {
+        drawLabel("Zoomed out " + (1 / zoom).toFixed(1) + "×", VIEW_W - 10, 22, "gray", "right");
+      }
+    }
+
+    // Update the numbers next to the sliders
+    gravitySlider.addEventListener("input", function () {
+      showNumber("gravityText", gravitySlider.value);
+    });
+    angleSlider.addEventListener("input", function () {
+      showNumber("angleText", angleSlider.value);
+    });
+
+    speedSlider.addEventListener("input", function () {
+      showNumber("speedText", speedSlider.value);
+    });
+    heightSlider.addEventListener("input", function () {
+      showNumber("heightText", heightSlider.value);
+    });
+
+    [gravitySlider, speedSlider, angleSlider, heightSlider].forEach(function (slider) {
+      slider.addEventListener("input", function () {
+        if (challengeOn) resetChallenge();
+        else clearShot();   // a new setting means a new shot and a new scale
+      });
+    });
+
+    document.getElementById("challengeButton").addEventListener("click", function () {
+      challengeOn = !challengeOn;
+      this.textContent = challengeOn ? "Exit challenge" : "Challenge mode";
+      document.getElementById("challengePanel").hidden = !challengeOn;
+      resetChallenge();
+    });
+    document.getElementById("solveAngleButton").addEventListener("click", function () {
+      unknown = "angle";
+      resetChallenge();
+    });
+    document.getElementById("solveSpeedButton").addEventListener("click", function () {
+      unknown = "speed";
+      resetChallenge();
+    });
+    document.getElementById("randomButton").addEventListener("click", newTarget);
+
+    // Put gravity back to Earth's value
+    document.getElementById("earthButton").addEventListener("click", function () {
+      gravitySlider.value = 9.8;
+      gravitySlider.dispatchEvent(new Event("input"));   // same as dragging the slider
+    });
+
+    // Show a value in a type-in box (but never overwrite what is being typed)
+    function showNumber(id, value) {
+      const box = document.getElementById(id);
+      if (document.activeElement !== box) box.value = value;
+    }
+
+    // Typing in a box moves its slider
+    [["speedText", speedSlider], ["gravityText", gravitySlider], ["angleText", angleSlider], ["heightText", heightSlider]]
+      .forEach(function (pair) {
+        const box = document.getElementById(pair[0]);
+        const slider = pair[1];
+
+        function useValue(value) {
+          slider.value = value;
+          slider.dispatchEvent(new Event("input"));
+        }
+
+        // While typing: only use numbers that are inside the limits
+        box.addEventListener("input", function () {
+          const value = Number(box.value);
+          if (box.value !== "" && value >= Number(slider.min) && value <= Number(slider.max)) {
+            useValue(value);
+          }
+        });
+
+        // When finished (Enter or clicking away): pull the number inside the limits
+        box.addEventListener("change", function () {
+          if (box.value !== "") {
+            useValue(Math.min(Math.max(Number(box.value), Number(slider.min)), Number(slider.max)));
+          }
+          box.value = slider.value;
+        });
+      });
+
+    // The game loop: runs about once every screen refresh
+    let lastTime = null;
+    function loop(time) {
+      if (lastTime !== null) {
+        const dt = Math.min((time - lastTime) / 1000, 0.05);
+        animateZoom(dt);
+        update(dt);
+      }
+      draw();
+      lastTime = time;
+      requestAnimationFrame(loop);
+    }
+
+    // Show the right numbers even if the browser remembered old slider positions
+    gravitySlider.dispatchEvent(new Event("input"));
+    speedSlider.dispatchEvent(new Event("input"));
+    heightSlider.dispatchEvent(new Event("input"));
+    angleSlider.dispatchEvent(new Event("input"));
+
+    // Dragging the time slider pauses and jumps to that moment
+    timeSlider.addEventListener("input", function () {
+      let p = Number(timeSlider.value);
+      if (Math.abs(p - 0.5) < 0.02) p = 0.5;   // snap to the middle
+      flightTime = sliderToTime(p);
+      setPaused(true);
+    });
+
+    // Slide smoothly to the highest point, then stay paused there
+    document.getElementById("peakButton").addEventListener("click", function () {
+      setPaused(true);
+      slideTarget = getPeakTime();
+    });
+
+    document.getElementById("launchButton").addEventListener("click", function () {
+      if (challengeOn) checkAnswer();
+      else launch();
+    });
+    pauseButton.addEventListener("click", function () {
+      setPaused(!paused);
+    });
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
